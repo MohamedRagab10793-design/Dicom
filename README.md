@@ -9,7 +9,7 @@ result as a new `.dcm` file.
 Dicom.slnx
 samples/sample.dcm                 synthetic CT slice for testing (fake patient data)
 src/Dicom.Api/
-  Controllers/DicomController.cs   process / inspect / transfer-syntaxes endpoints
+  Controllers/DicomController.cs   process / compress / inspect / transfer-syntaxes endpoints
   Services/DicomProcessingService.cs
   Services/DicomTransferSyntaxes.cs
   Services/DicomProcessingException.cs
@@ -72,6 +72,43 @@ curl.exe -X POST http://localhost:5186/api/dicom/process `
   -F "transferSyntax=ExplicitVRLittleEndian" `
   -o out-raw.dcm
 ```
+
+### `POST /api/dicom/compress`
+
+Multipart form upload that compresses the pixel data with a fixed, enum-based
+compression type and returns the resulting `application/dicom` file. Unlike
+`process`, it never anonymizes or removes tags; the dataset is left untouched.
+
+| Form field        | Type   | Default  | Description |
+|-------------------|--------|----------|-------------|
+| `file`            | file   | required | The `.dcm` file |
+| `compressionType` | enum   | required | One of the `DicomCompressionType` names (see below) |
+
+Compression type values: `Jpeg2000Lossless`, `Jpeg2000Lossy`, `Htj2kLossless`,
+`Htj2kLosslessRpcl`, `Htj2kLossy`, `JpegLsLossless`, `JpegLsNearLossless`,
+`JpegLossless`, `JpegLosslessSv1`, `JpegBaseline8Bit`, `JpegExtended12Bit`,
+`RleLossless`. Values are matched case-insensitively.
+
+Examples:
+
+```powershell
+# Compress losslessly with JPEG 2000
+curl.exe -X POST http://localhost:5186/api/dicom/compress `
+  -F "file=@samples/sample.dcm" `
+  -F "compressionType=Jpeg2000Lossless" `
+  -o out-compressed.dcm -D headers.txt
+
+# Recompress an already compressed file with RLE
+curl.exe -X POST http://localhost:5186/api/dicom/compress `
+  -F "file=@out-compressed.dcm" `
+  -F "compressionType=RleLossless" `
+  -o out-rle.dcm
+```
+
+### `GET /api/dicom/compression-types`
+
+Lists the accepted `DicomCompressionType` values with the transfer syntax they
+map to, whether they are lossy, and whether the codec is available.
 
 ### `POST /api/dicom/inspect`
 

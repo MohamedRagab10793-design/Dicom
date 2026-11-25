@@ -58,24 +58,44 @@ public sealed class DicomController : ControllerBase
             request.TransferSyntax,
             cancellationToken);
 
-        Response.Headers["X-Dicom-Original-Transfer-Syntax"] = result.OriginalTransferSyntax;
-        Response.Headers["X-Dicom-Output-Transfer-Syntax"] = result.OutputTransferSyntax;
-        Response.Headers["X-Dicom-Anonymized"] = result.Anonymized.ToString();
-        Response.Headers["X-Dicom-Private-Tags-Removed"] = result.PrivateTagsRemoved.ToString();
-        Response.Headers["X-Dicom-Compression-Applied"] = result.CompressionApplied.ToString();
-        Response.Headers["X-Dicom-Original-Size"] = result.OriginalSizeBytes.ToString();
-        Response.Headers["X-Dicom-Output-Size"] = result.OutputSizeBytes.ToString();
+        ApplyResultHeaders(result);
+        return File(result.Content, "application/dicom", result.FileName);
+    }
 
-        if (!string.IsNullOrWhiteSpace(result.SopInstanceUid))
+    /// <summary>
+    /// Uploads a .dcm file and compresses its pixel data using the requested compression type.
+    /// The rest of the dataset is left untouched.
+    /// </summary>
+    /// <param name="request">Multipart form containing the file and the chosen compression type.</param>
+    /// <param name="cancellationToken">Request cancellation token.</param>
+    [HttpPost("compress")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(512L * Megabyte)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 512L * Megabyte)]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> Compress(
+        [FromForm] DicomCompressRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        await using var upload = await ReadUploadAsync(request.File, cancellationToken);
+
+        if (request.CompressionType is null)
         {
-            Response.Headers["X-Dicom-Sop-Instance-Uid"] = result.SopInstanceUid;
+            throw new DicomProcessingException(
+                StatusCodes.Status400BadRequest,
+                $"The 'compressionType' form field is required. Supported values: {string.Join(", ", Enum.GetNames<DicomCompressionType>())}.");
         }
 
-        if (!string.IsNullOrWhiteSpace(result.StudyInstanceUid))
-        {
-            Response.Headers["X-Dicom-Study-Instance-Uid"] = result.StudyInstanceUid;
-        }
+        var result = await _dicomService.CompressAsync(
+            upload,
+            request.File!.FileName,
+            request.CompressionType.Value,
+            cancellationToken);
 
+        ApplyResultHeaders(result);
         return File(result.Content, "application/dicom", result.FileName);
     }
 
@@ -106,6 +126,35 @@ public sealed class DicomController : ControllerBase
     [ProducesResponseType(typeof(IReadOnlyList<TransferSyntaxOption>), StatusCodes.Status200OK)]
     public ActionResult<IReadOnlyList<TransferSyntaxOption>> GetTransferSyntaxes() =>
         Ok(DicomTransferSyntaxes.All(_transcoderManager));
+
+    /// <summary>
+    /// Lists the compression types accepted by the compress endpoint, with their lossy flag and codec availability.
+    /// </summary>
+    [HttpGet("compression-types")]
+    [ProducesResponseType(typeof(IReadOnlyList<CompressionTypeOption>), StatusCodes.Status200OK)]
+    public ActionResult<IReadOnlyList<CompressionTypeOption>> GetCompressionTypes() =>
+        Ok(DicomTransferSyntaxes.AllCompressionTypes(_transcoderManager));
+
+    private void ApplyResultHeaders(DicomProcessResult result)
+    {
+        Response.Headers["X-Dicom-Original-Transfer-Syntax"] = result.OriginalTransferSyntax;
+        Response.Headers["X-Dicom-Output-Transfer-Syntax"] = result.OutputTransferSyntax;
+        Response.Headers["X-Dicom-Anonymized"] = result.Anonymized.ToString();
+        Response.Headers["X-Dicom-Private-Tags-Removed"] = result.PrivateTagsRemoved.ToString();
+        Response.Headers["X-Dicom-Compression-Applied"] = result.CompressionApplied.ToString();
+        Response.Headers["X-Dicom-Original-Size"] = result.OriginalSizeBytes.ToString();
+        Response.Headers["X-Dicom-Output-Size"] = result.OutputSizeBytes.ToString();
+
+        if (!string.IsNullOrWhiteSpace(result.SopInstanceUid))
+        {
+            Response.Headers["X-Dicom-Sop-Instance-Uid"] = result.SopInstanceUid;
+        }
+
+        if (!string.IsNullOrWhiteSpace(result.StudyInstanceUid))
+        {
+            Response.Headers["X-Dicom-Study-Instance-Uid"] = result.StudyInstanceUid;
+        }
+    }
 
     private async Task<MemoryStream> ReadUploadAsync(IFormFile? file, CancellationToken cancellationToken)
     {

@@ -1,6 +1,7 @@
 using System.Text;
 using FellowOakDicom;
 using FellowOakDicom.Imaging.Codec;
+using Dicom.Api.Models;
 using Dicom.Api.Options;
 using Microsoft.Extensions.Options;
 
@@ -50,6 +51,12 @@ public interface IDicomProcessingService
         bool anonymize,
         bool removePrivateTags,
         string? transferSyntax,
+        CancellationToken cancellationToken = default);
+
+    Task<DicomProcessResult> CompressAsync(
+        Stream input,
+        string fileName,
+        DicomCompressionType compressionType,
         CancellationToken cancellationToken = default);
 
     Task<DicomMetadata> InspectAsync(Stream input, string fileName, CancellationToken cancellationToken = default);
@@ -188,20 +195,7 @@ public sealed class DicomProcessingService : IDicomProcessingService
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        using var output = new MemoryStream();
-        try
-        {
-            dicom.Save(output);
-        }
-        catch (Exception ex)
-        {
-            throw new DicomProcessingException(
-                StatusCodes.Status500InternalServerError,
-                $"The processed DICOM file could not be saved: {ex.Message}",
-                ex);
-        }
-
-        var content = output.ToArray();
+        var content = Save(dicom, fileName);
         _logger.LogInformation(
             "Processed {FileName}: {OriginalSyntax} -> {OutputSyntax}, anonymized={Anonymized}, privateTagsRemoved={PrivateTagsRemoved}, {OriginalSize} -> {OutputSize} bytes",
             fileName,
@@ -227,6 +221,57 @@ public sealed class DicomProcessingService : IDicomProcessingService
             GetString(dicom.Dataset, DicomTag.SeriesInstanceUID)));
     }
 
+    public Task<DicomProcessResult> CompressAsync(
+        Stream input,
+        string fileName,
+        DicomCompressionType compressionType,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var targetSyntax = DicomTransferSyntaxes.ToTransferSyntax(compressionType);
+        var originalSize = input.CanSeek ? input.Length : 0;
+
+        var dicom = Open(input, fileName);
+        var originalSyntax = dicom.Dataset.InternalTransferSyntax;
+
+        // Non-image objects (SR, KOS, PR, ...) have no pixel data to compress.
+        if (!dicom.Dataset.Contains(DicomTag.PixelData))
+        {
+            throw new DicomProcessingException(
+                StatusCodes.Status422UnprocessableEntity,
+                $"'{fileName}' has no pixel data, so it cannot be compressed with {compressionType}.");
+        }
+
+        var (compressed, compressionApplied) = Transcode(dicom, targetSyntax, fileName);
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var content = Save(compressed, fileName);
+        _logger.LogInformation(
+            "Compressed {FileName} with {CompressionType}: {OriginalSyntax} -> {OutputSyntax}, {OriginalSize} -> {OutputSize} bytes",
+            fileName,
+            compressionType,
+            originalSyntax.UID.Name,
+            compressed.Dataset.InternalTransferSyntax.UID.Name,
+            originalSize,
+            content.LongLength);
+
+        return Task.FromResult(new DicomProcessResult(
+            content,
+            BuildOutputFileName(fileName),
+            originalSyntax.UID.Name,
+            compressed.Dataset.InternalTransferSyntax.UID.Name,
+            false,
+            false,
+            compressionApplied,
+            originalSize,
+            content.LongLength,
+            GetString(compressed.Dataset, DicomTag.SOPInstanceUID),
+            GetString(compressed.Dataset, DicomTag.StudyInstanceUID),
+            GetString(compressed.Dataset, DicomTag.SeriesInstanceUID)));
+    }
+
     public Task<DicomMetadata> InspectAsync(Stream input, string fileName, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -236,6 +281,9 @@ public sealed class DicomProcessingService : IDicomProcessingService
         var ds = dicom.Dataset;
 
         cancellationToken.ThrowIfCancellationRequested();
+
+        var f = ds.ToList();
+
 
         return Task.FromResult(new DicomMetadata(
             fileName,
@@ -297,6 +345,24 @@ public sealed class DicomProcessingService : IDicomProcessingService
                 "Some syntaxes are not allowed for this image (for example JPEG 2000 on multi-frame or 16-bit data).",
                 ex);
         }
+    }
+
+    private static byte[] Save(DicomFile dicom, string fileName)
+    {
+        using var output = new MemoryStream();
+        try
+        {
+            dicom.Save(output);
+        }
+        catch (Exception ex)
+        {
+            throw new DicomProcessingException(
+                StatusCodes.Status500InternalServerError,
+                $"'{fileName}' could not be saved after processing: {ex.Message}",
+                ex);
+        }
+
+        return output.ToArray();
     }
 
     private static DicomFile Open(Stream input, string fileName)

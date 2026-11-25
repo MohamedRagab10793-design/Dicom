@@ -1,3 +1,4 @@
+using Dicom.Api.Models;
 using FellowOakDicom;
 using FellowOakDicom.Imaging.Codec;
 
@@ -11,6 +12,15 @@ public sealed record TransferSyntaxOption(
     string Uid,
     string Description,
     bool IsCompressed,
+    bool IsLossy,
+    bool Available);
+
+/// <summary>Describes one value of <see cref="DicomCompressionType"/> and the codec it needs.</summary>
+public sealed record CompressionTypeOption(
+    DicomCompressionType CompressionType,
+    string TransferSyntaxName,
+    string Uid,
+    string Description,
     bool IsLossy,
     bool Available);
 
@@ -38,6 +48,24 @@ public static class DicomTransferSyntaxes
         ("HTJ2KLosslessRPCL", "1.2.840.10008.1.2.4.202", "High-Throughput JPEG 2000 lossless with RPCL", true, false),
         ("HTJ2K", "1.2.840.10008.1.2.4.203", "High-Throughput JPEG 2000 lossy", true, true)
     ];
+
+    /// <summary>Maps each supported <see cref="DicomCompressionType"/> to its transfer syntax.</summary>
+    private static readonly Dictionary<DicomCompressionType, (string Name, string Description, bool IsLossy)> ByCompressionType =
+        new()
+        {
+            [DicomCompressionType.Jpeg2000Lossless] = ("JPEG2000Lossless", "JPEG 2000 lossless", false),
+            [DicomCompressionType.Jpeg2000Lossy] = ("JPEG2000", "JPEG 2000 lossy", true),
+            [DicomCompressionType.Htj2kLossless] = ("HTJ2KLossless", "High-Throughput JPEG 2000 lossless", false),
+            [DicomCompressionType.Htj2kLosslessRpcl] = ("HTJ2KLosslessRPCL", "High-Throughput JPEG 2000 lossless with RPCL", false),
+            [DicomCompressionType.Htj2kLossy] = ("HTJ2K", "High-Throughput JPEG 2000 lossy", true),
+            [DicomCompressionType.JpegLsLossless] = ("JPEGLSLossless", "JPEG-LS lossless", false),
+            [DicomCompressionType.JpegLsNearLossless] = ("JPEGLSNearLossless", "JPEG-LS near-lossless", true),
+            [DicomCompressionType.JpegLossless] = ("JPEGLossless", "JPEG lossless (process 14)", false),
+            [DicomCompressionType.JpegLosslessSv1] = ("JPEGLosslessSV1", "JPEG lossless (process 14, SV1)", false),
+            [DicomCompressionType.JpegBaseline8Bit] = ("JPEGBaseline8Bit", "JPEG baseline, 8-bit, lossy", true),
+            [DicomCompressionType.JpegExtended12Bit] = ("JPEGExtended12Bit", "JPEG extended, 12-bit, lossy", true),
+            [DicomCompressionType.RleLossless] = ("RLELossless", "RLE lossless", false)
+        };
 
     private static readonly Dictionary<string, (string Name, string Uid, string Description, bool IsCompressed, bool IsLossy)> ByName =
         Known.ToDictionary(entry => entry.Name, StringComparer.OrdinalIgnoreCase);
@@ -100,6 +128,36 @@ public static class DicomTransferSyntaxes
         }
 
         return resolved;
+    }
+
+    /// <summary>All compression types, annotated with whether the required codec is currently registered.</summary>
+    public static IReadOnlyList<CompressionTypeOption> AllCompressionTypes(ITranscoderManager transcoderManager) =>
+        ByCompressionType.Select(pair =>
+            {
+                var syntax = ToTransferSyntax(pair.Key);
+                return new CompressionTypeOption(
+                    pair.Key,
+                    pair.Value.Name,
+                    syntax.UID.UID,
+                    pair.Value.Description,
+                    pair.Value.IsLossy,
+                    IsRegistered(syntax.UID.UID, transcoderManager));
+            })
+            .ToList();
+
+    /// <summary>Resolves the transfer syntax that a <see cref="DicomCompressionType"/> compresses to.</summary>
+    public static DicomTransferSyntax ToTransferSyntax(DicomCompressionType compressionType)
+    {
+        if (!ByCompressionType.TryGetValue(compressionType, out var entry))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(compressionType),
+                compressionType,
+                "Unsupported compression type.");
+        }
+
+        return Resolve(entry.Name, out var error)
+               ?? throw new InvalidOperationException(error ?? $"Transfer syntax '{entry.Name}' is not known to fo-dicom.");
     }
 
     private static bool IsRegistered(string uid, ITranscoderManager transcoderManager)

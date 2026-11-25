@@ -25,6 +25,21 @@ public sealed class DicomProcessRequest
     public string? TransferSyntax { get; set; }
 }
 
+/// <summary>Multipart form payload for <c>POST /api/dicom/compress</c>.</summary>
+public sealed class DicomCompressRequest
+{
+    /// <summary>The DICOM file to compress.</summary>
+    [FromForm(Name = "file")]
+    public IFormFile? File { get; set; }
+
+    /// <summary>
+    /// Compression to apply to the pixel data. Use one of the
+    /// <see cref="DicomCompressionType"/> names (see <c>GET /api/dicom/compression-types</c>).
+    /// </summary>
+    [FromForm(Name = "compressionType")]
+    public DicomCompressionType? CompressionType { get; set; }
+}
+
 /// <summary>Multipart form payload for <c>POST /api/dicom/inspect</c>.</summary>
 public sealed class DicomInspectRequest
 {
