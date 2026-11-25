@@ -1,0 +1,25 @@
+## Build results
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+*.user
+*.suo
+
+## IDE
+.vs/
+.vscode/
+.idea/
+
+## Test output
+TestResults/
+*.trx
+
+## OS
+Thumbs.db
+.DS_Store
+
+## Local artifacts
+out-*.dcm
+headers.txt
+*.csproj.user

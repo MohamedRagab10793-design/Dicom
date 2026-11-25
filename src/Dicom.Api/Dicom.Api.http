@@ -1,0 +1,35 @@
+@Dicom.Api_HostAddress = http://localhost:5186
+
+### List available transfer syntaxes
+GET {{Dicom.Api_HostAddress}}/api/dicom/transfer-syntaxes
+Accept: application/json
+
+### Inspect the bundled sample file
+POST {{Dicom.Api_HostAddress}}/api/dicom/inspect
+Content-Type: multipart/form-data; boundary=boundary
+
+--boundary
+Content-Disposition: form-data; name="file"; filename="sample.dcm"
+Content-Type: application/dicom
+
+< ../../samples/sample.dcm
+--boundary--
+
+### Anonymize + compress with JPEG 2000 lossless
+POST {{Dicom.Api_HostAddress}}/api/dicom/process
+Content-Type: multipart/form-data; boundary=boundary
+
+--boundary
+Content-Disposition: form-data; name="file"; filename="sample.dcm"
+Content-Type: application/dicom
+
+< ../../samples/sample.dcm
+--boundary
+Content-Disposition: form-data; name="anonymize"
+
+true
+--boundary
+Content-Disposition: form-data; name="transferSyntax"
+
+JPEG2000Lossless
+--boundary--
