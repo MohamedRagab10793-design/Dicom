@@ -1,5 +1,5 @@
 <div class="viewer-page">
-  <header class="viewer-header">
+  <header class="viewer-header" style="flex-wrap:wrap;gap:6px;">
     <a mat-button [routerLink]="['/studies', studyInstanceUid]" class="back">
       <mat-icon>arrow_back</mat-icon>
       Study
@@ -16,24 +16,77 @@
       </mat-select>
     </mat-form-field>
 
+    <!-- OHIF-style interactive tool selector -->
+    <mat-button-toggle-group [(value)]="activeTool" aria-label="Active tool">
+      <mat-button-toggle value="wl" matTooltip="Window / Level (drag)">
+        <mat-icon>contrast</mat-icon>
+      </mat-button-toggle>
+      <mat-button-toggle value="pan" matTooltip="Pan (drag)">
+        <mat-icon>pan_tool</mat-icon>
+      </mat-button-toggle>
+      <mat-button-toggle value="zoom" matTooltip="Zoom (drag)">
+        <mat-icon>search</mat-icon>
+      </mat-button-toggle>
+      <mat-button-toggle value="length" matTooltip="Length measurement">
+        <mat-icon>straighten</mat-icon>
+      </mat-button-toggle>
+    </mat-button-toggle-group>
+
+    <!-- W/L Presets -->
+    <button mat-stroked-button [matMenuTriggerFor]="wlMenu" matTooltip="Window / Level Presets">
+      <mat-icon>tune</mat-icon>
+      W/L
+    </button>
+    <mat-menu #wlMenu="matMenu">
+      @for (preset of windowPresets; track preset.label) {
+        <button mat-menu-item (click)="applyWindowPreset(preset)">
+          {{ preset.label }}
+        </button>
+      }
+    </mat-menu>
+
+    <!-- Transform & Display -->
+    <button mat-icon-button (click)="rotate(-90)" matTooltip="Rotate Left 90°">
+      <mat-icon>rotate_left</mat-icon>
+    </button>
+    <button mat-icon-button (click)="rotate(90)" matTooltip="Rotate Right 90°">
+      <mat-icon>rotate_right</mat-icon>
+    </button>
+    <button mat-icon-button (click)="toggleFlipH()" [color]="flipH ? 'accent' : undefined" matTooltip="Flip Horizontal">
+      <mat-icon>flip</mat-icon>
+    </button>
+    <button mat-icon-button (click)="toggleInvert()" [color]="inverted ? 'accent' : undefined" matTooltip="Invert Grayscale">
+      <mat-icon>invert_colors</mat-icon>
+    </button>
+
+    <!-- Cine -->
+    <button mat-icon-button (click)="toggleCine()" [disabled]="instances.length <= 1" [color]="cinePlaying ? 'accent' : undefined" matTooltip="Cine Play / Pause">
+      <mat-icon>{{ cinePlaying ? 'pause' : 'play_arrow' }}</mat-icon>
+    </button>
+
     <span class="spacer"></span>
 
-    <button mat-icon-button (click)="onSliceChange(currentIndex - 1)" [disabled]="currentIndex === 0" title="Previous slice">
+    <!-- Slice Navigation -->
+    <button mat-icon-button (click)="onSliceChange(currentIndex - 1)" [disabled]="currentIndex === 0" matTooltip="Previous slice">
       <mat-icon>chevron_left</mat-icon>
     </button>
     <span>{{ instances.length ? (currentIndex + 1) + ' / ' + instances.length : '0 / 0' }}</span>
-    <button mat-icon-button (click)="onSliceChange(currentIndex + 1)" [disabled]="currentIndex >= instances.length - 1" title="Next slice">
+    <button mat-icon-button (click)="onSliceChange(currentIndex + 1)" [disabled]="currentIndex >= instances.length - 1" matTooltip="Next slice">
       <mat-icon>chevron_right</mat-icon>
     </button>
 
-    <button mat-icon-button (click)="adjustZoom(-0.25)" title="Zoom out">
+    <button mat-icon-button (click)="adjustZoom(-0.25)" matTooltip="Zoom out">
       <mat-icon>zoom_out</mat-icon>
     </button>
     <span>{{ (zoom * 100) | number:'1.0-0' }}%</span>
-    <button mat-icon-button (click)="adjustZoom(0.25)" title="Zoom in">
+    <button mat-icon-button (click)="adjustZoom(0.25)" matTooltip="Zoom in">
       <mat-icon>zoom_in</mat-icon>
     </button>
-    <button mat-button (click)="resetView()">Reset</button>
+
+    @if (measurements.length > 0) {
+      <button mat-button (click)="clearMeasurements()" matTooltip="Clear measurements">Clear</button>
+    }
+    <button mat-button (click)="resetView()" matTooltip="Reset view">Reset</button>
   </header>
 
   @if (loading) {
@@ -47,9 +100,29 @@
     </mat-card>
   }
 
-  <div class="viewer-shell" (wheel)="onWheel($event)" style="display:flex;align-items:center;justify-content:center;background:#000;min-height:70vh;">
+  <div
+    class="viewer-shell"
+    (wheel)="onWheel($event)"
+    style="position:relative;display:flex;align-items:center;justify-content:center;background:#000;min-height:70vh;overflow:hidden;"
+  >
     @if (instances.length > 0) {
-      <canvas #dicomCanvas style="max-width:100%;max-height:75vh;object-fit:contain;"></canvas>
+      <canvas
+        #dicomCanvas
+        (pointerdown)="onPointerDown($event)"
+        (pointermove)="onPointerMove($event)"
+        (pointerup)="onPointerUp($event)"
+        style="max-width:100%;max-height:75vh;object-fit:contain;cursor:crosshair;touch-action:none;"
+      ></canvas>
+
+      <!-- OHIF-style HUD overlay -->
+      <div style="position:absolute;top:12px;left:14px;color:#b2ebf2;font:12px/1.4 monospace;pointer-events:none;text-shadow:0 1px 2px #000;">
+        <div>Slice: {{ currentIndex + 1 }} / {{ instances.length }}</div>
+        <div>Zoom: {{ (zoom * 100) | number:'1.0-0' }}%</div>
+        <div>W/L: {{ windowWidth ?? 'Auto' }} / {{ windowCenter ?? 'Auto' }}</div>
+        @if (rotation !== 0) {
+          <div>Rot: {{ rotation }}°</div>
+        }
+      </div>
     } @else if (loading) {
       <div class="viewer-placeholder">
         <mat-spinner diameter="40"></mat-spinner>

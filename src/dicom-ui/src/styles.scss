@@ -1,4 +1,49 @@
-/* You can add global styles to this file, and also import other style files */
+/* Global compact clinical dark theme */
+html, body {
+  height: 100%;
+  margin: 0;
+  background: #0b0f17;
+  color: #e2e8f0;
+  font-family: Inter, Roboto, "Helvetica Neue", sans-serif;
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+}
 
-html, body { height: 100%; }
-body { margin: 0; font-family: Roboto, "Helvetica Neue", sans-serif; }
+/* Compact Material cards & form fields */
+.mat-mdc-card {
+  background: #131a24 !important;
+  color: #e2e8f0 !important;
+  border-color: #1e293b !important;
+  border-radius: 10px !important;
+}
+
+.mat-mdc-form-field {
+  font-size: 12px !important;
+}
+
+.mdc-text-field--outlined {
+  --mdc-outlined-text-field-outline-color: #334155;
+  --mdc-outlined-text-field-hover-outline-color: #38bdf8;
+  --mdc-outlined-text-field-focus-outline-color: #38bdf8;
+  --mdc-outlined-text-field-input-text-color: #f1f5f9;
+  --mdc-outlined-text-field-label-text-color: #94a3b8;
+  --mdc-outlined-text-field-focus-label-text-color: #38bdf8;
+}
+
+.mat-mdc-select-value-text,
+.mat-mdc-select-arrow {
+  color: #f1f5f9 !important;
+}
+
+/* Compact scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #0b0f17;
+}
+::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 3px;
+}
