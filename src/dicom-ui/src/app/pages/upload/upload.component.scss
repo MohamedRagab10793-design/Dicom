@@ -23,6 +23,62 @@ h1 {
   color: #64748b;
 }
 
+/* ── Compression selector ── */
+.compression-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.compression-field {
+  width: 280px;
+  flex-shrink: 0;
+}
+
+.opt-label {
+  font-size: 13px;
+  color: #e2e8f0;
+}
+
+.opt-lossy {
+  margin-left: 6px;
+  font-size: 10px;
+  color: #fb923c;
+  background: rgba(251,146,60,0.12);
+  border: 1px solid rgba(251,146,60,0.3);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-weight: 600;
+}
+
+.compression-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 12px;
+  color: #64748b;
+  padding-top: 10px;
+  flex: 1;
+  min-width: 200px;
+  line-height: 1.4;
+
+  mat-icon {
+    font-size: 15px;
+    width: 15px;
+    height: 15px;
+    color: #334155;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+}
+
+.lossy-warn {
+  color: #fb923c;
+  font-weight: 500;
+}
+
 /* ── Drop zone ── */
 .dropzone {
   padding: 36px 24px;
@@ -135,6 +191,13 @@ h1 {
   display: flex;
   gap: 10px;
   margin-top: 14px;
+  align-items: center;
+}
+
+.upload-comp-badge {
+  font-size: 11px;
+  opacity: 0.8;
+  margin-left: 4px;
 }
 
 /* ── State messages ── */
@@ -164,3 +227,4 @@ h1 {
 }
 
 .failed { color: #fb923c; }
+

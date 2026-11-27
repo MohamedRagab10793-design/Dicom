@@ -6,6 +6,32 @@
     </div>
   </header>
 
+  <!-- Compression selector -->
+  <div class="compression-row">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="compression-field">
+      <mat-label>Compression</mat-label>
+      <mat-select [(value)]="selectedCompression">
+        @for (opt of compressionOptions; track opt.value) {
+          <mat-option [value]="opt.value">
+            <span class="opt-label">{{ opt.label }}</span>
+            @if (!opt.lossless) {
+              <span class="opt-lossy">lossy</span>
+            }
+          </mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <div class="compression-hint">
+      <mat-icon>info_outline</mat-icon>
+      <span>{{ selectedOption.hint }}</span>
+      @if (!selectedOption.lossless) {
+        <span class="lossy-warn"> ⚠ Lossy — not suitable for primary diagnostic storage.</span>
+      }
+    </div>
+  </div>
+
+  <!-- Drop zone -->
   <mat-card
     class="dropzone"
     appearance="outlined"
@@ -50,6 +76,9 @@
       <button mat-flat-button color="primary" (click)="upload()" [disabled]="uploading">
         <mat-icon>upload</mat-icon>
         Upload {{ files.length }} file(s)
+        @if (selectedCompression !== 'None') {
+          <span class="upload-comp-badge">· {{ selectedOption.label }}</span>
+        }
       </button>
       <button mat-stroked-button (click)="clear()" [disabled]="uploading">Clear</button>
     </div>
@@ -65,7 +94,11 @@
   @if (result; as uploadResult) {
     <mat-card class="state success" appearance="outlined">
       <mat-icon>check_circle</mat-icon>
-      <span>{{ uploadResult.stored }} instance(s) stored.</span>
+      <span>{{ uploadResult.stored }} instance(s) stored
+        @if (selectedCompression !== 'None') {
+          with {{ selectedOption.label }} compression
+        }.
+      </span>
       @if (uploadResult.failed > 0) {
         <span class="failed">{{ uploadResult.failed }} rejected.</span>
       }

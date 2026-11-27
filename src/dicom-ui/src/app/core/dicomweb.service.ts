@@ -99,7 +99,7 @@ export class DicomWebService {
   }
 
   /** STOW-RS with a hand-built multipart/related body (application/dicom parts). */
-  async store(files: File[]): Promise<StoreResult> {
+  async store(files: File[], compressionType?: string): Promise<StoreResult> {
     const boundary = `----dicomweb${Date.now().toString(16)}${Math.random().toString(16).slice(2)}`;
     const parts: BlobPart[] = [];
     const crlf = '\r\n';
@@ -116,8 +116,12 @@ export class DicomWebService {
     parts.push(`--${boundary}--${crlf}`);
 
     const body = new Blob(parts, { type: 'application/dicom' });
+    let url = `${this.root}/studies`;
+    if (compressionType && compressionType !== 'None') {
+      url += `?compressionType=${encodeURIComponent(compressionType)}`;
+    }
     const response = await firstValueFrom(
-      this.http.post<DicomDataset>(`${this.root}/studies`, body, {
+      this.http.post<DicomDataset>(url, body, {
         headers: {
           'Content-Type': `multipart/related; type="application/dicom"; boundary=${boundary}`
         }

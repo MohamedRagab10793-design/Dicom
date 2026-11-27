@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Dicom.Api.Models;
 using Dicom.Api.Services;
 using Dicom.Api.Services.DicomWeb;
 using Dicom.Api.Services.Store;
@@ -42,6 +43,13 @@ public sealed class StowController : ControllerBase
         CancellationToken cancellationToken)
     {
         var anonymize = bool.TryParse(Request.Query["anonymize"], out var parsed) && parsed;
+
+        DicomCompressionType? compressionType = null;
+        if (Request.Query.TryGetValue("compressionType", out var compStr) &&
+            Enum.TryParse<DicomCompressionType>(compStr, ignoreCase: true, out var compParsed))
+        {
+            compressionType = compParsed;
+        }
         var referenced = new JsonArray();
         var failed = new JsonArray();
 
@@ -83,6 +91,16 @@ public sealed class StowController : ControllerBase
                     bytes = result.Content;
                     await using var processed = new MemoryStream(bytes);
                     file = DicomFile.Open(processed, FileReadOption.ReadAll);
+                }
+
+                if (compressionType.HasValue && file.Dataset.Contains(DicomTag.PixelData))
+                {
+                    await using var input = new MemoryStream(bytes);
+                    var result = await _processing.CompressAsync(
+                        input, "stow.dcm", compressionType.Value, cancellationToken);
+                    bytes = result.Content;
+                    await using var compressed = new MemoryStream(bytes);
+                    file = DicomFile.Open(compressed, FileReadOption.ReadAll);
                 }
 
                 await _store.IngestAsync(file, bytes, cancellationToken);
