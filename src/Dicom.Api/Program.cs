@@ -70,7 +70,6 @@ var app = builder.Build();
 // Let fo-dicom's static helpers (DicomFile.Open, DicomTranscoder, ...) resolve services from the ASP.NET Core container.
 DicomSetupBuilder.UseServiceProvider(app.Services);
 
-//await InitializeStoreAsync(app, storeOptions, hasConnectionString);
 
 app.UseMiddleware<DicomExceptionMiddleware>();
 
@@ -100,83 +99,3 @@ if (File.Exists(Path.Combine(app.Environment.WebRootPath ?? app.Environment.Cont
 
 app.Run();
 
-static async Task InitializeStoreAsync(
-    WebApplication app,
-    DicomStoreOptions options,
-    bool hasConnectionString)
-{
-    using var scope = app.Services.CreateScope();
-    var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("Startup");
-
-    if (!hasConnectionString)
-    {
-        logger.LogError(
-            "ConnectionStrings:DicomStore is not configured. Add it to appsettings.Development.json " +
-            "or set the ConnectionStrings__DicomStore environment variable.");
-        return;
-    }
-
-    var dbFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<DicomDbContext>>();
-
-    try
-    {
-        await using var db = await dbFactory.CreateDbContextAsync();
-        if (options.AutoMigrate)
-        {
-            await db.Database.MigrateAsync();
-            logger.LogInformation("DICOM metadata database is up to date.");
-        }
-    }
-    catch (Exception ex)
-    {
-        logger.LogError(ex,
-            "The DICOM metadata database is unavailable. Check ConnectionStrings:DicomStore and restart the API.");
-        return;
-    }
-
-    if (!options.IngestSamplesOnStartup)
-    {
-        return;
-    }
-
-    var store = scope.ServiceProvider.GetRequiredService<IDicomStore>();
-    if (await store.CountInstancesAsync() > 0)
-    {
-        return;
-    }
-
-    var samplesFolder = FindSamplesFolder(app.Environment.ContentRootPath);
-    if (samplesFolder is null)
-    {
-        return;
-    }
-
-    foreach (var path in Directory.EnumerateFiles(samplesFolder, "*.dcm"))
-    {
-        try
-        {
-            var bytes = await File.ReadAllBytesAsync(path);
-            using var input = new MemoryStream(bytes);
-            var file = DicomFile.Open(input, FileReadOption.ReadAll);
-            var result = await store.IngestAsync(file, bytes);
-            logger.LogInformation("Seeded sample {File} as study {StudyInstanceUid}.",
-                Path.GetFileName(path), result.StudyInstanceUid);
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Could not seed sample file {File}.", path);
-        }
-    }
-}
-
-static string? FindSamplesFolder(string contentRoot)
-{
-    var candidates = new[]
-    {
-        Path.Combine(contentRoot, "samples"),
-        Path.Combine(contentRoot, "..", "..", "samples"),
-        Path.Combine(AppContext.BaseDirectory, "samples")
-    };
-
-    return candidates.Select(Path.GetFullPath).FirstOrDefault(Directory.Exists);
-}
