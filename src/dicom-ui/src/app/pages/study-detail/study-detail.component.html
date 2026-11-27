@@ -1,0 +1,107 @@
+<section class="page">
+  <a mat-button routerLink="/studies" class="back">
+    <mat-icon>arrow_back</mat-icon>
+    Back to studies
+  </a>
+
+  @if (loading) {
+    <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+  }
+
+  @if (error) {
+    <mat-card class="state error" appearance="outlined">
+      <mat-icon>error_outline</mat-icon>
+      <span>{{ error }}</span>
+    </mat-card>
+  }
+
+  @if (study; as s) {
+    <mat-card class="study-summary" appearance="outlined">
+      <div class="summary-main">
+        <h1>{{ s.patientName || 'Unnamed patient' }}</h1>
+        <div class="summary-meta">
+          <span><strong>Patient ID:</strong> {{ s.patientId || '—' }}</span>
+          <span><strong>Sex:</strong> {{ s.patientSex || '—' }}</span>
+          <span><strong>Birth date:</strong> {{ s.patientBirthDate || '—' }}</span>
+          <span><strong>Study date:</strong> {{ s.studyDate || '—' }}</span>
+          <span><strong>Accession:</strong> {{ s.accessionNumber || '—' }}</span>
+        </div>
+        <p class="description">{{ s.studyDescription || 'No study description' }}</p>
+      </div>
+
+      <div class="summary-counts">
+        <div class="count-block">
+          <span class="count-value">{{ s.numSeries }}</span>
+          <span class="count-label">series</span>
+        </div>
+        <div class="count-block">
+          <span class="count-value">{{ s.numInstances }}</span>
+          <span class="count-label">instances</span>
+        </div>
+      </div>
+    </mat-card>
+
+    <mat-card class="viewer-options" appearance="outlined">
+      <div class="option-group">
+        <span class="option-label">Viewport</span>
+        <mat-button-toggle-group [value]="mode" (change)="onModeChange($event.value)">
+          <mat-button-toggle value="stack">Stack</mat-button-toggle>
+          <mat-button-toggle value="mpr">MPR</mat-button-toggle>
+        </mat-button-toggle-group>
+      </div>
+
+      <div class="option-group">
+        <span class="option-label">Layout</span>
+        <mat-button-toggle-group [value]="layout" (change)="layout = $event.value" [disabled]="mode === 'stack'">
+          @for (item of layouts; track item.key) {
+            <mat-button-toggle [value]="item.key" [matTooltip]="item.hint">
+              {{ item.label }}
+            </mat-button-toggle>
+          }
+        </mat-button-toggle-group>
+      </div>
+
+      <p class="option-hint">
+        Pick a layout, then open a series. Stack mode always uses a single viewport; layouts with several panes are
+        meant for MPR.
+      </p>
+    </mat-card>
+
+    <h2 class="section-title">Series</h2>
+
+    <div class="series-grid">
+      @for (item of series; track item.seriesInstanceUid) {
+        <mat-card class="series-card" appearance="outlined" (click)="openSeries(item)">
+          <div class="thumb">
+            @if (thumbFor(item); as thumb) {
+              <img [src]="thumb" [alt]="seriesLabel(item)" loading="lazy" />
+            } @else {
+              <mat-icon class="thumb-placeholder">image</mat-icon>
+            }
+          </div>
+
+          <mat-card-content>
+            <div class="series-title">
+              <span class="modality">{{ item.modality || '??' }}</span>
+              <span class="series-name">{{ seriesLabel(item) }}</span>
+            </div>
+            <div class="series-meta">
+              <span>Series {{ item.seriesNumber ?? '—' }}</span>
+              <span>{{ item.numInstances }} instances</span>
+              @if (item.bodyPartExamined) {
+                <span>{{ item.bodyPartExamined }}</span>
+              }
+            </div>
+          </mat-card-content>
+        </mat-card>
+      }
+    </div>
+
+    @if (series.length === 0 && !loading) {
+      <mat-card class="state" appearance="outlined">
+        <mat-icon>inbox</mat-icon>
+        <span>This study has no series yet.</span>
+      </mat-card>
+    }
+  }
+</section>

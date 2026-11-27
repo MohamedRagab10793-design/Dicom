@@ -23,3 +23,17 @@ Thumbs.db
 out-*.dcm
 headers.txt
 *.csproj.user
+storage/
+
+## Local configuration (may contain real database credentials)
+src/Dicom.Api/appsettings.Development.json
+
+## Web
+node_modules/
+dist/
+.angular/
+wwwroot/
+web/ohif/ohif-src/
+web/ohif/dist/
+npm-debug.log*
+pnpm-debug.log*

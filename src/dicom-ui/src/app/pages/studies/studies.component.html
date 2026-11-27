@@ -1,0 +1,113 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <h1>Studies</h1>
+      <p class="subtitle">QIDO-RS worklist backed by PostgreSQL and files on disk.</p>
+    </div>
+    <button mat-flat-button color="primary" (click)="search()" [disabled]="loading">
+      <mat-icon>refresh</mat-icon>
+      Refresh
+    </button>
+  </header>
+
+  <mat-card class="filters" appearance="outlined">
+    <form class="filter-grid" (ngSubmit)="search()">
+      <mat-form-field appearance="outline">
+        <mat-label>Patient name</mat-label>
+        <input matInput name="patientName" [(ngModel)]="filters.patientName" placeholder="Doe*" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Patient ID</mat-label>
+        <input matInput name="patientId" [(ngModel)]="filters.patientId" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Accession number</mat-label>
+        <input matInput name="accessionNumber" [(ngModel)]="filters.accessionNumber" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Study date</mat-label>
+        <input matInput name="studyDate" [(ngModel)]="filters.studyDate" placeholder="20260101-20261231" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Modality</mat-label>
+        <input matInput name="modalitiesInStudy" [(ngModel)]="filters.modalitiesInStudy" placeholder="CT" />
+      </mat-form-field>
+
+      <div class="filter-actions">
+        <button mat-flat-button color="primary" type="submit" [disabled]="loading">
+          <mat-icon>search</mat-icon>
+          Search
+        </button>
+        <button mat-stroked-button type="button" (click)="clear()" [disabled]="loading">Clear</button>
+      </div>
+    </form>
+  </mat-card>
+
+  @if (loading) {
+    <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+  }
+
+  @if (error) {
+    <mat-card class="state error" appearance="outlined">
+      <mat-icon>error_outline</mat-icon>
+      <span>{{ error }}</span>
+    </mat-card>
+  }
+
+  @if (!loading && !error && studies.length === 0) {
+    <mat-card class="state" appearance="outlined">
+      <mat-icon>inbox</mat-icon>
+      <span>No studies match the current filters.</span>
+    </mat-card>
+  }
+
+  <div class="study-grid">
+    @for (study of studies; track study.studyInstanceUid) {
+      <mat-card class="study-card" appearance="outlined" (click)="openStudy(study)">
+        <div class="thumb">
+          @if (thumbnailFor(study); as thumb) {
+            <img [src]="thumb" [alt]="study.patientName" loading="lazy" />
+          } @else {
+            <mat-icon class="thumb-placeholder">image</mat-icon>
+          }
+        </div>
+
+        <mat-card-content>
+          <div class="study-title">
+            <span class="patient-name">{{ study.patientName || 'Unnamed patient' }}</span>
+            <span class="patient-id">{{ study.patientId || '—' }}</span>
+          </div>
+
+          <div class="meta-row">
+            <mat-icon>event</mat-icon>
+            <span>{{ formatDate(study.studyDate) }}</span>
+            @if (study.studyTime) {
+              <span class="time">{{ study.studyTime }}</span>
+            }
+          </div>
+
+          <div class="meta-row">
+            <mat-icon>assignment</mat-icon>
+            <span>{{ study.studyDescription || 'No description' }}</span>
+          </div>
+
+          <div class="meta-row">
+            <mat-icon>qr_code</mat-icon>
+            <span>Accession {{ study.accessionNumber || '—' }}</span>
+          </div>
+
+          <div class="chip-row">
+            @for (modality of study.modalities; track modality) {
+              <span class="modality">{{ modality }}</span>
+            }
+            <span class="count">{{ study.numSeries }} series · {{ study.numInstances }} instances</span>
+          </div>
+        </mat-card-content>
+      </mat-card>
+    }
+  </div>
+</section>

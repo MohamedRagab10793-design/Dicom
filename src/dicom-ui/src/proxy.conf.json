@@ -1,0 +1,14 @@
+{
+  "/dicomweb": {
+    "target": "http://localhost:5186",
+    "secure": false,
+    "changeOrigin": false,
+    "logLevel": "debug"
+  },
+  "/api": {
+    "target": "http://localhost:5186",
+    "secure": false,
+    "changeOrigin": false,
+    "logLevel": "debug"
+  }
+}

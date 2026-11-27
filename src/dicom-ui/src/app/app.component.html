@@ -1,0 +1,19 @@
+<mat-toolbar color="primary" class="app-toolbar">
+  <mat-icon class="brand-icon">monitor_heart</mat-icon>
+  <span class="brand">{{ title }}</span>
+
+  <span class="spacer"></span>
+
+  <a mat-button routerLink="/studies" routerLinkActive="active-link">
+    <mat-icon>folder_shared</mat-icon>
+    Studies
+  </a>
+  <a mat-button routerLink="/upload" routerLinkActive="active-link">
+    <mat-icon>upload_file</mat-icon>
+    Upload
+  </a>
+</mat-toolbar>
+
+<main class="app-content">
+  <router-outlet></router-outlet>
+</main>

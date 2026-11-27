@@ -1,0 +1,72 @@
+<div class="viewer-page">
+  <header class="viewer-header">
+    <a mat-button [routerLink]="['/studies', studyInstanceUid]" class="back">
+      <mat-icon>arrow_back</mat-icon>
+      Study
+    </a>
+
+    <mat-form-field appearance="outline" class="series-picker" subscriptSizing="dynamic">
+      <mat-label>Series</mat-label>
+      <mat-select [(value)]="selectedSeriesUid" (selectionChange)="switchSeries($event.value)">
+        @for (item of series; track item.seriesInstanceUid) {
+          <mat-option [value]="item.seriesInstanceUid">
+            {{ item.modality || '??' }} · {{ item.seriesDescription || 'Series' }} {{ item.seriesNumber }}
+          </mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <span class="spacer"></span>
+
+    <button mat-icon-button (click)="onSliceChange(currentIndex - 1)" [disabled]="currentIndex === 0" title="Previous slice">
+      <mat-icon>chevron_left</mat-icon>
+    </button>
+    <span>{{ instances.length ? (currentIndex + 1) + ' / ' + instances.length : '0 / 0' }}</span>
+    <button mat-icon-button (click)="onSliceChange(currentIndex + 1)" [disabled]="currentIndex >= instances.length - 1" title="Next slice">
+      <mat-icon>chevron_right</mat-icon>
+    </button>
+
+    <button mat-icon-button (click)="adjustZoom(-0.25)" title="Zoom out">
+      <mat-icon>zoom_out</mat-icon>
+    </button>
+    <span>{{ (zoom * 100) | number:'1.0-0' }}%</span>
+    <button mat-icon-button (click)="adjustZoom(0.25)" title="Zoom in">
+      <mat-icon>zoom_in</mat-icon>
+    </button>
+    <button mat-button (click)="resetView()">Reset</button>
+  </header>
+
+  @if (loading) {
+    <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+  }
+
+  @if (error) {
+    <mat-card class="state error" appearance="outlined">
+      <mat-icon>error_outline</mat-icon>
+      <span>{{ error }}</span>
+    </mat-card>
+  }
+
+  <div class="viewer-shell" (wheel)="onWheel($event)" style="display:flex;align-items:center;justify-content:center;background:#000;min-height:70vh;">
+    @if (instances.length > 0) {
+      <canvas #dicomCanvas style="max-width:100%;max-height:75vh;object-fit:contain;"></canvas>
+    } @else if (loading) {
+      <div class="viewer-placeholder">
+        <mat-spinner diameter="40"></mat-spinner>
+        <span>Loading DICOM slices…</span>
+      </div>
+    } @else {
+      <div class="viewer-placeholder">
+        <span>No instances found in this series.</span>
+      </div>
+    }
+  </div>
+
+  @if (currentSeries(); as item) {
+    <footer class="viewer-footer">
+      <span>{{ item.modality }} · {{ item.seriesDescription || 'Series ' + item.seriesNumber }}</span>
+      <span>{{ item.numInstances }} instances</span>
+      <span class="uid">Series UID {{ item.seriesInstanceUid }}</span>
+    </footer>
+  }
+</div>

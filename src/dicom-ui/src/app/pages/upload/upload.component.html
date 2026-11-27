@@ -1,0 +1,75 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <h1>Upload DICOM</h1>
+      <p class="subtitle">STOW-RS: files are stored on disk and indexed in PostgreSQL.</p>
+    </div>
+  </header>
+
+  <mat-card
+    class="dropzone"
+    appearance="outlined"
+    [class.dragging]="dragging"
+    (dragover)="onDragOver($event)"
+    (dragleave)="onDragLeave($event)"
+    (drop)="onDrop($event)"
+  >
+    <mat-icon class="drop-icon">cloud_upload</mat-icon>
+    <h2>Drop .dcm files here</h2>
+    <p>or</p>
+    <label class="file-button">
+      <input type="file" multiple accept=".dcm,application/dicom" (change)="onFileSelected($event)" />
+      <span>Choose files</span>
+    </label>
+    <p class="hint">No authentication is required in this proof of concept.</p>
+  </mat-card>
+
+  @if (files.length > 0) {
+    <mat-card class="file-list" appearance="outlined">
+      <div class="file-row header-row">
+        <span>File</span>
+        <span>Size</span>
+        <span></span>
+      </div>
+      @for (file of files; track file.name + file.size; let i = $index) {
+        <div class="file-row">
+          <span class="file-name"><mat-icon>description</mat-icon>{{ file.name }}</span>
+          <span>{{ formatSize(file.size) }}</span>
+          <button mat-icon-button (click)="remove(i)" [disabled]="uploading" aria-label="Remove file">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+      }
+    </mat-card>
+
+    @if (uploading) {
+      <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+    }
+
+    <div class="actions">
+      <button mat-flat-button color="primary" (click)="upload()" [disabled]="uploading">
+        <mat-icon>upload</mat-icon>
+        Upload {{ files.length }} file(s)
+      </button>
+      <button mat-stroked-button (click)="clear()" [disabled]="uploading">Clear</button>
+    </div>
+  }
+
+  @if (error) {
+    <mat-card class="state error" appearance="outlined">
+      <mat-icon>error_outline</mat-icon>
+      <span>{{ error }}</span>
+    </mat-card>
+  }
+
+  @if (result; as uploadResult) {
+    <mat-card class="state success" appearance="outlined">
+      <mat-icon>check_circle</mat-icon>
+      <span>{{ uploadResult.stored }} instance(s) stored.</span>
+      @if (uploadResult.failed > 0) {
+        <span class="failed">{{ uploadResult.failed }} rejected.</span>
+      }
+      <button mat-stroked-button (click)="browseStudies()">View studies</button>
+    </mat-card>
+  }
+</section>
