@@ -64,6 +64,30 @@ public sealed class StowController : ControllerBase
                 }
 
                 var dataset = payload.File.Dataset;
+                var i = dataset.InternalTransferSyntax.UID; 
+                var D = DicomTransferSyntaxes.Known.FirstOrDefault(x => x.Uid == i.UID);
+                if (!D.IsCompressed)
+                {
+                    AddFailure(failed, payload, DicomFailureReason.ProcessingFailure);
+                    continue;
+                }
+
+                var losslessCompressionTypes = new[]
+                {
+                    DicomCompressionType.Jpeg2000Lossless,
+                    DicomCompressionType.Htj2kLossless,
+                    DicomCompressionType.Htj2kLosslessRpcl,
+                    DicomCompressionType.JpegLsLossless,
+                    DicomCompressionType.JpegLossless,
+                    DicomCompressionType.JpegLosslessSv1,
+                    DicomCompressionType.RleLossless
+                };
+                if (!D.IsLossy && compressionType.HasValue && losslessCompressionTypes.Contains(compressionType.Value))
+                {
+                    AddFailure(failed, payload, DicomFailureReason.ProcessingFailure);
+                    continue;
+                }
+
 
                 if (!string.IsNullOrWhiteSpace(studyInstanceUid) &&
                     dataset.GetSingleValueOrDefault(DicomTag.StudyInstanceUID, string.Empty) != studyInstanceUid)

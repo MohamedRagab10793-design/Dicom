@@ -29,7 +29,7 @@ public sealed record CompressionTypeOption(
 /// </summary>
 public static class DicomTransferSyntaxes
 {
-    private static readonly (string Name, string Uid, string Description, bool IsCompressed, bool IsLossy)[] Known =
+    public static readonly (string Name, string Uid, string Description, bool IsCompressed, bool IsLossy)[] Known =
     [
         ("ExplicitVRLittleEndian", "1.2.840.10008.1.2.1", "Uncompressed, explicit VR little endian", false, false),
         ("ImplicitVRLittleEndian", "1.2.840.10008.1.2", "Uncompressed, implicit VR little endian", false, false),
